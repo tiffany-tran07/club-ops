@@ -1,3 +1,6 @@
+import { PartnerCards, PartnerTool, Checks, Results } from "./Partners";
+import { Gate, Team, Brand } from "./Accounts";
+import { LogOut } from "lucide-react";
 import React, { useState as use, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -25,6 +28,7 @@ import {
   ClipboardList,
   MessagesSquare,
   Search,
+  Trash2,
   Sun,
   Network,
   Activity,
@@ -101,18 +105,19 @@ function saved(k, init) {
     },
   ];
 }
-async function api(path, body) {
+async function api(path, body, method = "POST") {
   let res = await fetch(
     "/api/" + path,
-    body
+    body || method !== "POST"
       ? {
-          method: "POST",
+          method,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         }
       : {},
   );
   let data = await res.json();
+  if (res.status === 401 && path !== "login") location.reload();
   if (!res.ok) throw Error(data.detail || "Please try again");
   return data;
 }
@@ -192,7 +197,32 @@ function Tool({ role }) {
   }, [role]);
   return (
     <>
-      <pre>{out}</pre>
+      {loading ? (
+        <div className="tool-loading" role="status" aria-live="polite">
+          <span className="loading-orbit" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>
+            <b>Working on your request</b>
+            <small>The result will appear here.</small>
+          </span>
+          <span className="loading-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+        </div>
+      ) : out ? (
+        <section className="tool-result" aria-live="polite">
+          <div>
+            <b>Result</b>
+            <small>From {roles[role]?.[0] || role.replaceAll("_", " ")}</small>
+          </div>
+          <pre>{out}</pre>
+        </section>
+      ) : null}
       <textarea
         placeholder="Enter a question or formatted records…"
         value={q}
@@ -213,21 +243,24 @@ function Tool({ role }) {
           disabled={loading || !q.trim()}
           onClick={() => ask(q)}
         >
-          Run tool <ArrowUpRight size={16} />
+          {loading ? "Working…" : "Run tool"} <ArrowUpRight size={16} />
         </button>
       </div>
     </>
   );
 }
-function App() {
+function App({ initial }) {
   let [page, P] = use("Overview"),
     [modal, M] = use(null),
     [data, D] = use({ jobs: {}, roles: Object.keys(roles), tools: {} }),
     [menu, U] = use(false),
     [q, Q] = use(""),
-    [club, C] = saved("club", "Builders Club"),
+    user = data.user || initial,
+    manager = ["President", "Admin"].includes(user.role),
+    canApprove = manager || user.role === "Eboard",
+    club = data.club || "Club Ops",
     [sample, S] = saved("samples", true),
-    [approved, A] = saved("approved", {}),
+    approved = data.approved || {},
     [busy, B] = use(false),
     [error, E] = use(""),
     [search, F] = use(""),
@@ -247,7 +280,12 @@ function App() {
     active = all.find((j) => j.id === modal?.id) || modal?.sample;
   async function refresh() {
     try {
-      D(await api("state"));
+      const next = await api("state");
+      if (next.user.id !== initial.id || next.user.role !== initial.role) {
+        location.reload();
+        return;
+      }
+      D(next);
       O(false);
     } catch {
       O(true);
@@ -320,7 +358,12 @@ function App() {
       ]
         .filter(Boolean)
         .join("\n");
-      let r = await api("plan", { text });
+      let partners = Object.fromEntries(
+        Object.entries(f)
+          .filter(([k]) => k.startsWith("partner_"))
+          .map(([k, v]) => [k.slice(8), v]),
+      );
+      let r = await api("plan", { text, partners });
       await refresh();
       Q("");
       open({ id: r.id, title: "Event proposal" });
@@ -329,6 +372,22 @@ function App() {
     } finally {
       B(false);
     }
+  }
+  async function deleteProposal(item) {
+    if (
+      !window.confirm(
+        `Delete the proposal “${item.goal}”? This removes it from the club dashboard.`,
+      )
+    )
+      return;
+    try {
+      await api("proposal/" + encodeURIComponent(item.id), null, "DELETE");
+    } catch (err) {
+      E(err.message);
+      return;
+    }
+    await refresh();
+    M(null);
   }
   const show = (e) =>
     open({
@@ -415,19 +474,7 @@ function App() {
         />
       )}
       <aside>
-        <div className="brand">
-          <svg width="33" height="33" viewBox="0 0 36 36">
-            {[0, 90, 180, 270].map((a) => (
-              <path
-                key={a}
-                transform={"rotate(" + a + " 18 18)"}
-                fill="#ed602d"
-                d="M17 17H9a8 8 0 1 1 8-8Z"
-              />
-            ))}
-          </svg>
-          Club Ops
-        </div>
+        <Brand />
         <button className="workspace" onClick={settings}>
           <span className="clubicon">
             <School size={19} />
@@ -456,15 +503,24 @@ function App() {
             <i className={live ? "on" : ""} />
             <span>BAND {live ? "connected" : "offline"}</span>
           </button>
+          {manager && (
+            <button
+              className="nav"
+              onClick={() => open({ title: "Manage team", team: true })}
+            >
+              <Users size={18} />
+              Manage team
+            </button>
+          )}
           <button className="nav" onClick={settings}>
             <Settings size={18} />
             Settings
           </button>
           <button className="profile" onClick={settings}>
-            <span> T </span>
+            <span>{user.name[0].toUpperCase()}</span>
             <div>
-              <b>Tiffany</b>
-              <small>Club admin</small>
+              <b>{user.name}</b>
+              <small>{user.role}</small>
             </div>
             <Settings2 size={16} />
           </button>
@@ -512,7 +568,7 @@ function App() {
                       : new Date().getHours() < 18
                         ? "afternoon"
                         : "evening"}
-                    , Tiffany!
+                    , {user.name.split(" ")[0]}!
                   </h1>
                   <p>What would you like to plan today?</p>
                   <form
@@ -622,6 +678,11 @@ function App() {
                     />
                   </div>
                   <div className="library">
+                    <PartnerCards
+                      partners={data.partners}
+                      open={open}
+                      search={search}
+                    />
                     {[
                       ...Object.keys(roles),
                       ...Object.keys(data.tools).filter((r) => !roles[r]),
@@ -653,6 +714,17 @@ function App() {
               )}
               {["Knowledge base", "Sponsors"].includes(page) && (
                 <div className="card work">
+                  {page === "Sponsors" && data.partners && (
+                    <>
+                      <h2>Research new leads</h2>
+                      <PartnerTool
+                        api={api}
+                        id="fund"
+                        agent={data.partners.fund}
+                      />
+                      <hr />
+                    </>
+                  )}
                   <h2>
                     {page === "Sponsors"
                       ? "Find a sponsor match"
@@ -705,12 +777,23 @@ function App() {
                 <X size={21} />
               </button>
             </div>
+            {modal.team && manager && <Team api={api} user={user} />}
             {modal.settings && (
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
                   let f = new FormData(e.target);
-                  C(f.get("club").trim() || club);
+                  if (manager)
+                    try {
+                      await api("team", {
+                        action: "rename",
+                        club: f.get("club"),
+                      });
+                      await refresh();
+                    } catch (x) {
+                      E(x.message);
+                      return;
+                    }
                   S(f.has("sample"));
                   M(null);
                 }}
@@ -719,6 +802,7 @@ function App() {
                   Club name
                   <input
                     name="club"
+                    disabled={!manager}
                     required
                     defaultValue={club}
                     maxLength={38}
@@ -734,9 +818,28 @@ function App() {
                 </label>
                 <p>
                   Sample events are included in conflict checks when enabled.
-                  Settings and approvals stay in this browser.
+                  Approvals are shared with the club. This preference stays in
+                  this browser.
                 </p>
-                <button className="primary">Save changes</button>
+                {error && <p role="alert">{error}</p>}
+                <div className="actions">
+                  <button className="primary">Save changes</button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={async () => {
+                      try {
+                        await api("logout", {});
+                        location.reload();
+                      } catch (x) {
+                        E(x.message);
+                      }
+                    }}
+                  >
+                    <LogOut size={16} />
+                    Sign out
+                  </button>
+                </div>
               </form>
             )}
             {modal.plan && (
@@ -797,6 +900,7 @@ function App() {
                     }
                   />
                 </details>
+                <Checks partners={data.partners} />
                 <p>
                   Shares this brief and calendar conflicts with your BAND room.
                   Only use public or fictional data. No bookings or outreach.
@@ -811,6 +915,13 @@ function App() {
                   <ArrowUpRight size={17} />
                 </button>
               </form>
+            )}
+            {modal.partner && (
+              <PartnerTool
+                api={api}
+                id={modal.partner}
+                agent={data.partners[modal.partner]}
+              />
             )}
             {modal.role && <Tool role={modal.role} />}
             {active && (
@@ -835,6 +946,11 @@ function App() {
                         ? "Delayed — check BAND"
                         : active.state}
                     </div>
+                    <Results
+                      job={active}
+                      partners={data.partners}
+                      open={open}
+                    />
                     {data.roles.map((r, i) => (
                       <details
                         key={r}
@@ -859,23 +975,44 @@ function App() {
                   </>
                 )}
                 <div className="actions">
+                  {!active.sample && active.state !== "running" && (
+                    <button
+                      className="secondary danger"
+                      onClick={() => deleteProposal(active)}
+                    >
+                      <Trash2 size={16} /> Delete proposal
+                    </button>
+                  )}
                   <button
                     className="secondary"
                     onClick={() => plan("", active)}
                   >
                     Revise plan
                   </button>
-                  {active.state === "complete" && (
+                  {error && <p role="alert">{error}</p>}
+                  {active.state === "complete" && !canApprove && (
+                    <small>Approval requires Eboard, President or Admin.</small>
+                  )}
+                  {canApprove && active.state === "complete" && (
                     <button
                       className="primary"
-                      onClick={() => {
-                        A({ ...approved, [active.id]: !approved[active.id] });
+                      onClick={async () => {
+                        try {
+                          await api("approval", {
+                            id: active.id,
+                            approved: !approved[active.id],
+                          });
+                          await refresh();
+                        } catch (x) {
+                          E(x.message);
+                          return;
+                        }
                         go("Events");
                       }}
                     >
                       {approved[active.id]
                         ? "Move to proposals"
-                        : "Approve locally"}
+                        : "Approve event"}
                     </button>
                   )}
                 </div>
@@ -887,4 +1024,6 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <Gate api={api}>{(user) => <App initial={user} />}</Gate>,
+);

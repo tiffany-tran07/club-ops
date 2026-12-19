@@ -41,7 +41,7 @@ Then send `/onboarding When are meetings?`, followed by `LIST`. Use the returned
 
 ## Scope and privacy
 
-Use fictional or public records only. Messages transit Agentverse and may appear in chat history or the local inspector. Redaction runs after submission. Never submit credentials or student records. SAVE stores plain text on this Mac in SQLite by sender address. This is a demo without university authentication or club-level permissions.
+Use fictional or public records only. Messages transit Agentverse and may appear in chat history or the local inspector. Redaction runs after submission. Never submit credentials or student records. SAVE stores plain text on this Mac in SQLite by sender address. Agentverse and BAND use their own identities. Dashboard permissions apply only to the local dashboard.
 
 These tools use rules and keyword matching. Fact checking compares supplied statements. Sponsor ranking requires a lead list. Planning and scheduling produce drafts. No calendar, email, permissions or password changes are made.
 
@@ -87,9 +87,39 @@ For initial provisioning, `.venv/bin/python band_club.py setup` reads a BAND use
 
 Open http://127.0.0.1:8765 on the Mac running Club Ops. After a restart, use `./dashboard.sh` from the project root. This runs the BAND workers in the dashboard process, **instead of** running `band_club.py run` separately. The standalone Agentverse processes launched by `bash start.sh` can run alongside it.
 
+### Sign-in and access
+
+On first launch, create the Admin account before sharing access to this Mac. Enter your club name, name, email and a password of 12 or more characters. This is a single-club local installation. Email addresses are login identifiers, without university SSO or email verification.
+
+| Role | Permissions |
+| --- | --- |
+| Officer | View club data, use tools and propose events |
+| Eboard | Officer permissions plus event approvals, moving events back to proposals and editing shared notes |
+| President and Admin | Identical full permissions, including club settings and team management |
+
+Open Manage team to assign a role and create a single-use invitation. Share the code privately. The recipient chooses Join your club and supplies the matching email and code within 24 hours. Creating another invitation for that email replaces the first. No email is sent. Managers can change other members’ roles or remove them. Sign out through the profile menu. Sessions expire after 12 hours.
+
+The accounts database is stored in the Git-ignored .club-auth directory. Passwords use Argon2id. Previous browser-only approvals must be reviewed and approved again. This dashboard stays on the local Mac and does not provide remote access or password recovery.
+
+### Planning events
+
 1. Choose New event or type a short brief such as “Plan a workshop for 60 students with $300”. Review the extracted fields. Use the date picker to confirm the local date and time.
 2. Optional records use the same PAST, BUSY and LEAD formats as BAND. The form automatically includes calendar events for conflict checks. Disable sample data in Settings to exclude the example events.
-3. Plan with BAND sends the brief to the configured room. Click the latest proposal to inspect each handoff. Approve locally adds the proposed slot to this browser’s calendar. Revise plan starts a new proposal, so re-enter any optional records. No external calendar or email account is connected.
-4. The dashboard keeps up to 100 runs locally. Workspace name, sample preference and approvals are browser-specific. Anyone with access to the local app can see these records. Keep the server on loopback and use only public or fictional information.
+3. Plan with BAND sends the brief to the configured room. Click the latest proposal to inspect each handoff. Approve event adds the proposed slot to the shared club calendar. Revise plan starts a new proposal, so re-enter any optional records. No external calendar or email account is connected.
+4. The dashboard keeps up to 100 runs locally. The workspace name and approvals are shared across accounts. The sample preference stays in the browser. All signed-in members can see the club’s records. Keep the server on loopback and use only public or fictional information.
 
-Run `cd frontend && npm run build` after source changes. With Chrome installed and the dashboard running, use `npm test` from that directory to run the viewport and interaction checks.
+Run `cd frontend && npm run build` after source changes. With Chrome installed, use `npm test` from that directory to run the viewport and interaction checks.
+
+## SUBLET partner checks
+
+Start the local Agentverse agents with `bash start.sh` as well as the dashboard with `./dashboard.sh`. The Organizer hosts a private Unix socket to relay signed Chat Protocol requests. This transport requires the registered Organizer mailbox. The dashboard alone can still run the local tools.
+
+Use Agent library for standalone requests, or New event → Optional marketplace checks to attach replies to a BAND proposal. Each checkbox enables one message. Only send public or invented information. The external seller receives that message through Agentverse. All signed-in club members can read proposal results. BAND receives a review reminder or availability notice at the corresponding step, without the partner’s raw output. Replies do not authorize bookings, expenses or communications.
+
+| Partner and SUBLET creator | BAND step | Input |
+| --- | --- | --- |
+| [FUNDFINDER](https://agentverse.ai/agents/details/agent1qtu93v5ha8m5qgmy5hl3yhtgmpspzf8q7tyt28adzn68vg6gpj7m2myqev8/profile) by bubbs19 | Sponsor Finder | Event type, public location, audience, attendance and sponsorship need |
+| [Current Weather Data](https://agentverse.ai/agents/details/agent1qtlvx3jd524mzj6lc4pn0puk5sth5lam0kcwyj7zxv9mvngf6682gfj5hat/profile) by dbakhru | Calendar | City or airport for current conditions only |
+| [Action Shift Vendor Invoice Auditor](https://agentverse.ai/agents/details/agent1qgkdmt56ntynngahkpsvlyr0r2zr90jam4sg0pm622n2r34gukqxqf3c8a2/profile) by mykemueller1 | Event Planner | Anonymous unit prices, quantities billed and quantities delivered |
+
+Requests run concurrently. Unavailable agents do not prevent the local planning steps. Retry from the proposal for a standalone check. To use the local sponsor matcher, supply LEAD records separately. Confirm acquisitions under SUBLET → Acquired before claiming purchased integrations in a submission.

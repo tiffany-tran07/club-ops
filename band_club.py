@@ -1,6 +1,7 @@
 """Run the Club Ops event workflow in a dedicated Band room."""
 
 import asyncio
+from marketplace import enrich
 import json
 import os
 import re
@@ -242,7 +243,7 @@ class ClubAdapter(SimpleAdapter):
                 d = RUNS.get(token[1])
                 if not d or d.get("next") != self.role:
                     return await tools.no_reply()
-            result = step(self.role, d)
+            result = await enrich(self.role, d, step(self.role, d))
         except (ValueError, IndexError, OverflowError):
             return await tools.send_message(
                 HELP if not i else "Planning paused. Check dates and availability.",

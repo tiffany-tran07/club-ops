@@ -9,6 +9,7 @@ from uagents_core.contrib.protocols.chat import (
     chat_protocol_spec,
 )
 from club import TOOLS, dispatch
+import marketplace
 
 
 def create(key):
@@ -20,6 +21,8 @@ def create(key):
         description=TOOLS[key][0]
         + " Send demo for an example. Use non-sensitive data only.",
     )
+    if key == "organizer":
+        marketplace.attach(agent)
     protocol = Protocol(spec=chat_protocol_spec)
 
     @protocol.on_message(ChatMessage)
@@ -30,6 +33,8 @@ def create(key):
                 timestamp=datetime.now(timezone.utc), acknowledged_msg_id=msg.msg_id
             ),
         )
+        if sender in marketplace.ADDRESSES:
+            return
         query = "\n".join(c.text for c in msg.content if isinstance(c, TextContent))
         result = dispatch(key, query, sender)
         await ctx.send(

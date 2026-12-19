@@ -2,3 +2,5 @@ uagents==0.27.0
 band-sdk==9.3.0
 fastapi==0.168.3
 uvicorn==0.58.0
+argon2-cffi==25.1.0
+httpx==0.28.1
